@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Emoji Logic</title>
+
+<style>
+body{
+  margin:0;
+  font-family:Arial, sans-serif;
+  background:#0f1220;
+  color:white;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  height:100vh;
+}
+
+.card{
+  width:100%;
+  max-width:420px;
+  height:100vh;
+  background:#181c2f;
+  padding:20px;
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  position:relative;
+}
+
+.settings-btn{
+  position:absolute;
+  top:15px;
+  right:15px;
+  width:45px;
+  height:45px;
+  border-radius:50%;
+  font-size:20px;
+  padding:0;
+}
+
+.condition{
+  background:#232857;
+  padding:15px;
+  border-radius:12px;
+  text-align:center;
+  margin-bottom:10px;
+}
+
+.emoji-row{
+  background:#101325;
+  min-height:50px;
+  border-radius:10px;
+  padding:10px;
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  justify-content:center;
+  margin-bottom:10px;
+}
+
+.emoji{
+  font-size:34px;
+  cursor:pointer;
+  padding:6px;
+}
+
+.picker{
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  gap:12px;
+  justify-items:center;
+}
+
+button{
+  width:100%;
+  padding:14px;
+  border:none;
+  border-radius:14px;
+  margin-top:12px;
+  font-size:16px;
+  background:linear-gradient(135deg,#6c63ff,#4e9cff);
+  color:white;
+  font-weight:bold;
+}
+
+.exit-btn{
+  background:#333;
+  margin-top:auto;
+}
+
+/* CENTER RESULT CONTENT */
+.result-center{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;   /* ⭐ This fixes side alignment */
+  text-align:center;
+}
+
+/* SETTINGS MODAL */
+.settings-modal{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.6);
+  display:none;
+  justify-content:center;
+  align-items:center;
+}
+
+.settings-box{
+  background:#181c2f;
+  padding:20px;
+  border-radius:16px;
+  width:300px;
+  text-align:center;
+}
+</style>
+</head>
+
+<body>
+
+<!-- START SCREEN -->
+<div class="card" id="startScreen" style="text-align:center;">
+<button class="settings-btn" onclick="openSettings()">⚙️</button>
+<h1>🎮 Emoji Logic</h1>
+<p style="opacity:0.8;">Think in emojis. Let AI judge you.</p>
+<button onclick="startGame()">Start Game 🚀</button>
+</div>
+
+<!-- GAME SCREEN -->
+<div class="card" id="game" style="display:none;">
+<h2>Emoji Logic</h2>
+<div class="condition" id="conditionText">Loading...</div>
+<div class="emoji-row" id="selected"></div>
+<div class="picker" id="picker"></div>
+<button onclick="submitGame()">Submit Emojis 🚀</button>
+</div>
+
+<!-- RESULT SCREEN -->
+<div class="card" id="result" style="display:none;">
+<button class="settings-btn" onclick="openSettings()">⚙️</button>
+<div class="result-center">
+  <div id="face" style="font-size:40px;">🤖😐</div>
+  <h1 id="score">0 / 10</h1>
+  <p id="text"></p>
+  <div class="emoji-row" id="final"></div>
+  <button onclick="restart()">Play Again</button>
+</div>
+
+<button onclick="exitGame()" class="exit-btn">Exit to Start ❌</button>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="settings-modal" id="settingsModal">
+  <div class="settings-box">
+    <h2>⚙️ Settings</h2>
+    <p>Settings coming soon...
+    Creaded by Yaseen</p>
+    <button onclick="closeSettings()">Close</button>
+  </div>
+</div>
+
+<!-- AUDIO -->
+<audio id="clickSound" src="click.mp3" preload="auto"></audio>
+<audio id="submitSound" src="submit.mp3" preload="auto"></audio>
+<audio id="resultSound" src="result.mp3" preload="auto"></audio>
+<audio id="startSound" src="start.mp3" preload="auto"></audio>
+<audio id="exitSound" src="exit.mp3" preload="auto"></audio>
+<audio id="bgMusic" src="bgmusic.mp3" loop></audio>
+<script>
+const emojiList=["😱","😭","😂","😡","😐","💀","🥺","🥳","😥","🤥","🤢","🤦"];
+const selected=[];
+let currentCondition=null;
+
+const conditions=[
+
+{
+text: "You forget your password again.",
+good: ["🤦"],
+ok: ["😐"],
+bad: ["🥳"]
+},
+
+{
+text: "You pass an exam you thought you failed.",
+good: ["🥳","😂"],
+ok: ["😐"],
+bad: ["😭","😡"]
+},
+
+{
+text: "You smell something very bad.",
+good: ["🤢"],
+ok: ["😡"],
+bad: ["😂","🥳"]
+},
+
+{
+text: "You worked hard but still failed.",
+good: ["😭","😥"],
+ok: ["😐","🥺"],
+bad: ["😂","🥳"]
+},
+
+{
+text: "You say '5 minutes away' but just left.",
+good: ["🤥","🤦"],
+ok: ["😐"],
+bad: ["🥳"]
+},
+
+{
+text: "Teacher suddenly calls your name.",
+good: ["😱","🤦"],
+ok: ["😐"],
+bad: ["😂","🥳"]
+},
+
+{
+text: "You finish homework and feel nothing.",
+good: ["😐"],
+ok: ["😥"],
+bad: ["🥳","😂"]
+},
+
+{
+text: "You send message to wrong person.",
+good: ["💀","😱"],
+ok: ["🤦"],
+bad: ["🥳"]
+},
+
+{
+text: "You remember a funny old memory.",
+good: ["😂","🥳"],
+ok: ["😐"],
+bad: ["😡","😭"]
+},
+
+{
+text: "You ask parents for something expensive.",
+good: ["🥺"],
+ok: ["😐"],
+bad: ["😡","😂"]
+},
+
+{
+text: "You scroll social media for 1 hour.",
+good: ["😐"],
+ok: ["🤦"],
+bad: ["😱","😭"]
+},
+
+{
+text: "Internet disconnects during a match.",
+good: ["😡","💀"],
+ok: ["🤦"],
+bad: ["😂"]
+},
+
+{
+text: "You miss someone you haven't seen.",
+good: ["😥","🥺"],
+ok: ["😭"],
+bad: ["😂"]
+},
+
+{
+text: "You say 'you too' to waiter.",
+good: ["🤦","💀"],
+ok: ["😥"],
+bad: ["🥳","😂"]
+},
+
+{
+text: "You taste spoiled milk by mistake.",
+good: ["🤢","💀"],
+ok: ["😱"],
+bad: ["😂"]
+},
+
+{
+text: "You see your exam result loading…",
+good: ["😱","😭"],
+ok: ["😥","😐"],
+bad: ["😂","🥳"]
+},
+
+{
+text: "You wave at someone who wasn't waving at you.",
+good: ["💀","🤦"],
+ok: ["😥"],
+bad: ["😂","🥳"]
+},
+
+{
+text: "Your plans get cancelled.",
+good: ["😥","😭"],
+ok: ["😐"],
+bad: ["🥳"]
+},
+
+{
+text: "You pretend to understand lesson.",
+good: ["🤥","😐"],
+ok: ["🤦"],
+bad: ["🥳"]
+},
+
+{
+text: "You open a message and regret it instantly.",
+good: ["😱","🤦","😭"],
+ok: ["😐"],
+bad: ["😂"]
+},
+
+{
+text: "Someone eats your food without asking.",
+good: ["😡"],
+ok: ["🤦"],
+bad: ["😂","🥳"]
+},
+
+{
+text: "It’s your birthday at midnight.",
+good: ["🥳","😂"],
+ok: ["🥺"],
+bad: ["😭","😡"]
+},
+
+{
+text: "Your favorite show ends forever.",
+good: ["😭","😥"],
+ok: ["🥺"],
+bad: ["😂","🥳"]
+},
+
+{
+text: "Your friend slips but is totally fine.",
+good: ["😂"],
+ok: ["😐"],
+bad: ["😡","😭"]
+}
+
+];
+
+const picker=document.getElementById("picker");
+const selectedRow=document.getElementById("selected");
+
+emojiList.forEach(e=>{
+  const span=document.createElement("span");
+  span.className="emoji";
+  span.textContent=e;
+  span.onclick=()=>addEmoji(e);
+  picker.appendChild(span);
+});
+
+function loadCondition(){
+  currentCondition=conditions[Math.floor(Math.random()*conditions.length)];
+  document.getElementById("conditionText").innerText=currentCondition.text;
+}
+
+function addEmoji(e){
+  document.getElementById("clickSound").play().catch(()=>{});
+  if(selected.length>=4) return;
+  selected.push(e);
+  draw();
+}
+
+function draw(){
+  selectedRow.innerHTML="";
+  selected.forEach((e,i)=>{
+    const s=document.createElement("span");
+    s.className="emoji";
+    s.textContent=e;
+    s.onclick=()=>{selected.splice(i,1);draw();};
+    selectedRow.appendChild(s);
+  });
+}
+
+function submitGame(){
+  document.getElementById("submitSound").play().catch(()=>{});
+  let score=0;
+  selected.forEach(e=>{
+    if(currentCondition.good.includes(e)) score+=2;
+    else if(currentCondition.ok.includes(e)) score+=1;
+    else if(currentCondition.bad.includes(e)) score-=1;
+  });
+  score=Math.max(1,Math.min(10,score));
+
+  document.getElementById("score").innerText=score+" / 10";
+  document.getElementById("face").innerText=
+    score>=8?"🤖😂":score<=4?"🤖💀":"🤖😐";
+  document.getElementById("text").innerText=
+    score>=8?"Perfect logic 😂":
+    score<=4?"I am confused 💀":"Hmm… interesting.";
+
+  document.getElementById("final").innerHTML=
+    selected.map(e=>`<span class="emoji">${e}</span>`).join("");
+
+  document.getElementById("resultSound").play().catch(()=>{});
+  document.getElementById("game").style.display="none";
+  document.getElementById("result").style.display="flex";
+  document.getElementById("bgMusic").volume = 0.3;
+}
+
+function startGame(){
+  document.getElementById("startSound").play().catch(()=>{});
+  document.getElementById("bgMusic").play().catch(()=>{});
+  document.getElementById("startScreen").style.display="none";
+  document.getElementById("game").style.display="block";
+  loadCondition();
+}
+
+function restart(){
+  selected.length=0;
+  draw();
+  loadCondition();
+  document.getElementById("result").style.display="none";
+  document.getElementById("game").style.display="block";
+}
+
+function exitGame(){
+  document.getElementById("exitSound").play().catch(()=>{});
+  selected.length=0;
+  draw();
+  document.getElementById("result").style.display="none";
+  document.getElementById("game").style.display="none";
+  document.getElementById("startScreen").style.display="block";
+  document.getElementById("bgMusic").pause();
+document.getElementById("bgMusic").currentTime = 0;
+}
+
+function openSettings(){
+  document.getElementById("settingsModal").style.display="flex";
+}
+
+function closeSettings(){
+  document.getElementById("settingsModal").style.display="none";
+}
+
+loadCondition();
+</script>
+
+</body>
+</html>
